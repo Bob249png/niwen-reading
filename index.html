@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f9e6dc">
+  <meta name="theme-color" content="#f0f2f8">
   <meta name="description" content="匿问的单页公开阅读版，按话题阅读匿名问答。">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
   <title>匿问 · 公开阅读版</title>
@@ -400,54 +400,824 @@
   cursor: pointer;
 }
 
-      :root { color-scheme: light; background: #fbf5f0; }
-      body { margin: 0; }
-      [data-niwen-initial-content] { max-width: 840px; }
-      .masthead, .tile { border: 1px solid #ebded8; border-radius: 1rem; padding: clamp(1rem, 4vw, 2rem); background: #fff; }
-      .masthead { background: #f9e6dc; }
-      .masthead h1 { margin-bottom: .15em; }
-      .masthead p, .topic header p { margin: .4rem 0; }
-      .jump { display: flex; gap: 1.1rem; flex-wrap: wrap; margin-top: .8rem; }
-      .tile, .topic { margin-top: clamp(1.25rem, 5vw, 2.75rem); }
-      .directory { padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .45rem; }
-      .directory a { display: flex; gap: .4rem; align-items: baseline; justify-content: space-between; padding: .4rem .55rem; }
-      .latest li { margin-block: .35rem; }
-      .directory span, .empty, .back, .meta, .deep-link { color: #6f554a; font-size: .9rem; }
-      .discussion { margin: 1.15rem 0; padding-bottom: .75rem; border-bottom: 1px solid #e2cec4; }
-      .discussion .detail-question, .discussion .answer { padding: .9rem clamp(.75rem, 4vw, 1.25rem); }
-      .discussion .answer { margin-inline-start: clamp(0rem, 4vw, 1rem); }
-      .answer h4 { margin: 0 0 .2rem; }
-      .detail-question > div > h4, .answer-prose > h5 { font-size: 1rem; margin-top: 1.15em; }
-      .deep-link { margin-inline-start: .35rem; font-weight: normal; }
-      [id] { scroll-margin-top: 1.2rem; }
-      :is(.topic, .discussion, .answer):is(:target, :focus-visible) { outline: 2px solid #914330; outline-offset: 4px; border-radius: .6rem; }
-      .skip { display: block; position: absolute; left: 1rem; top: 1rem; transform: translateY(-200%); background: #fff; padding: .5rem; }
-      .skip:focus { transform: none; }
-  </style>
+/* 公开阅读版以块布局、物理方向属性和本机字体作为基础。浏览器忽略后面的网格和渐变时，仍可按顺序阅读全部内容。 */
+html {
+  background-color: #f0f2f8;
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+}
+
+main[data-niwen-initial-content="reader"] {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 14px;
+  color: #24243a;
+  font: 1rem/1.72 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+[data-niwen-initial-content="reader"] a {
+  color: #4932a0;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+[data-niwen-initial-content="reader"] a:hover {
+  color: #321d7f;
+}
+
+[data-niwen-initial-content="reader"] a:focus,
+[data-niwen-initial-content="reader"] summary:focus,
+[data-niwen-initial-content="reader"] [tabindex]:focus {
+  outline: 2px solid #6346d0;
+  outline-offset: 3px;
+}
+
+/* 跳转链接获得焦点后出现在视口内；其余链接始终保留可见焦点，便于旧浏览器使用键盘。 */
+[data-niwen-initial-content="reader"] .skip {
+  position: absolute;
+  z-index: 2;
+  top: -5rem;
+  left: 14px;
+  display: block;
+  padding: 0.6em 0.9em;
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 700;
+}
+
+[data-niwen-initial-content="reader"] .skip:focus {
+  top: 12px;
+  transform: none;
+}
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+
+[data-niwen-initial-content="reader"] .brand,
+[data-niwen-initial-content="reader"] .header-nav a {
+  box-sizing: border-box;
+  display: inline-block;
+  min-height: 44px;
+  line-height: 1.45;
+}
+
+[data-niwen-initial-content="reader"] .brand {
+  margin-right: 4px;
+  padding: 4px 0;
+  color: #23213a;
+  font-size: 1rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.brand-mark {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: 6px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: #4932a0;
+  color: #fff;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.brand-name {
+  vertical-align: middle;
+}
+
+[data-niwen-initial-content="reader"] .header-nav a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: #494265;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+[data-niwen-initial-content="reader"] .header-nav a:hover {
+  background: #e7e3f5;
+  color: #321d7f;
+  text-decoration: underline;
+}
+
+/* 首屏使用深色实底。径向光仅在支持渐变时叠加，最亮区域偏向右侧，正文字色保持浅色高对比。 */
+[data-niwen-initial-content="reader"] .masthead {
+  position: relative;
+  margin: 0 0 16px;
+  padding: 24px 16px 18px;
+  border: 1px solid #31215b;
+  border-radius: 18px;
+  background: #211638;
+  background-image: radial-gradient(ellipse at 95% 0%, #503b84 0%, rgba(80, 59, 132, 0) 58%), linear-gradient(120deg, #211638 0%, #2d2051 100%);
+  color: #fff;
+  box-shadow: 0 10px 24px rgba(43, 31, 81, 0.16);
+}
+
+[data-niwen-initial-content="reader"] .masthead h1 {
+  margin: 0 0 0.28em;
+  color: #fff;
+  font-size: 2.15rem;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+[data-niwen-initial-content="reader"] .hero-copy > p {
+  max-width: 38rem;
+  margin: 0;
+  color: #e1dbf2;
+}
+
+[data-niwen-initial-content="reader"] .hero-copy > .hero-kicker {
+  margin: 0 0 0.7em;
+  color: #d6c6ff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.hero-actions {
+  margin: 16px 0 12px;
+}
+
+[data-niwen-initial-content="reader"] .hero-actions a {
+  box-sizing: border-box;
+  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0 4px 6px 0;
+  padding: 0.35em 0.8em;
+  border: 1px solid #bfb0e5;
+  border-radius: 9px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+}
+
+[data-niwen-initial-content="reader"] .hero-actions .primary-link {
+  border-color: #f2edff;
+  background: #f2edff;
+  color: #352169;
+}
+
+[data-niwen-initial-content="reader"] .hero-actions .primary-link:hover {
+  background: #e5d9ff;
+  color: #291957;
+  text-decoration: underline;
+}
+
+[data-niwen-initial-content="reader"] .hero-actions .secondary-link {
+  background: #3c2c64;
+  color: #faf7ff;
+}
+
+[data-niwen-initial-content="reader"] .hero-actions .secondary-link:hover {
+  background: #513d80;
+  color: #fff;
+  text-decoration: underline;
+}
+
+[data-niwen-initial-content="reader"] .masthead a:focus {
+  outline-color: #f1dd89;
+}
+
+.snapshot {
+  display: block;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #6b5a92;
+  border-radius: 11px;
+  background: #2a1f47;
+  color: #e4dff2;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.snapshot time {
+  white-space: nowrap;
+}
+
+.snapshot > span {
+  display: block;
+}
+
+.snapshot > span + span {
+  margin-top: 2px;
+  color: #cfc6e8;
+  font-size: 0.8125rem;
+}
+
+.reader-rail,
+.reader-content {
+  min-width: 0;
+}
+
+.reader-rail {
+  margin: 0 0 16px;
+}
+
+[data-niwen-initial-content="reader"] .tile {
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px solid #e0e1ec;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(49, 38, 84, 0.035);
+}
+
+[data-niwen-initial-content="reader"] .tile > h2,
+[data-niwen-initial-content="reader"] .topic > h2,
+[data-niwen-initial-content="reader"] .topic-heading > h2 {
+  margin: 0 0 0.6em;
+  color: #23213a;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+[data-niwen-initial-content="reader"] .directory,
+[data-niwen-initial-content="reader"] .latest {
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 每个目录链接占满所在行。话题名与篇数各自可以换行，窄屏保留 44px 点击高度及完整文本。 */
+.directory li {
+  min-width: 0;
+  margin: 0 0 6px;
+}
+
+[data-niwen-initial-content="reader"] .directory a {
+  box-sizing: border-box;
+  display: block;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid #eae7f5;
+  border-radius: 9px;
+  background: #f6f4fb;
+  color: #422e8d;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.42;
+  text-decoration: none;
+}
+
+[data-niwen-initial-content="reader"] .directory a:hover {
+  border-color: #d6caef;
+  background: #eeebfa;
+  text-decoration: underline;
+}
+
+.directory .topic-mark {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 6px;
+  flex: 0 0 24px;
+  border-radius: 6px;
+  background: #e9e1f8;
+  color: #422e8d;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.directory li:nth-child(3n+2) .topic-mark {
+  background: #e1eff3;
+  color: #2f5865;
+}
+
+.directory li:nth-child(3n) .topic-mark {
+  background: #f3e8e0;
+  color: #73462e;
+}
+
+.directory .topic-name {
+  min-width: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.directory .topic-count,
+.latest .latest-count {
+  box-sizing: border-box;
+  display: inline-block;
+  padding: 0.1em 0.48em;
+  border-radius: 7px;
+  background: #eeeaf9;
+  color: #57427f;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.directory .topic-count {
+  margin-left: auto;
+}
+
+[data-niwen-initial-content="reader"] .latest li {
+  margin: 0;
+}
+
+.latest li + li {
+  border-top: 1px solid #eeeef4;
+}
+
+[data-niwen-initial-content="reader"] .latest a {
+  box-sizing: border-box;
+  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  color: #4932a0;
+  font-weight: 600;
+  line-height: 1.52;
+  text-decoration: none;
+}
+
+[data-niwen-initial-content="reader"] .latest a:hover {
+  background: #f6f4fb;
+  color: #321d7f;
+}
+
+[data-niwen-initial-content="reader"] .latest a:hover .latest-name,
+[data-niwen-initial-content="reader"] .latest a:focus .latest-name {
+  text-decoration: underline;
+}
+
+.latest-name {
+  min-width: 0;
+}
+
+.latest .latest-count {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  background: #f3f1fa;
+}
+
+[data-niwen-initial-content="reader"] .topic {
+  margin: 26px 0 0;
+}
+
+.topic-heading {
+  padding: 1px 0 1px 12px;
+  border-left: 3px solid #7956c9;
+}
+
+[data-niwen-initial-content="reader"] .topic-heading h2 {
+  margin: 0;
+}
+
+[data-niwen-initial-content="reader"] .topic-heading p {
+  margin: 0.18em 0 0;
+  color: #57596f;
+}
+
+[data-niwen-initial-content="reader"] .discussion {
+  margin: 12px 0 0;
+  padding: 14px 12px 4px;
+  border: 1px solid #e0e1ec;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(49, 38, 84, 0.035);
+}
+
+[data-niwen-initial-content="reader"] .discussion .detail-question {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+[data-niwen-initial-content="reader"] .detail-question h3 {
+  margin: 0 0 0.28em;
+  color: #262339;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.42;
+}
+
+[data-niwen-initial-content="reader"] .discussion .answer {
+  margin: 14px 0 0;
+  padding: 12px;
+  border: 1px solid #ebe7f7;
+  border-radius: 11px;
+  background: #f9f8fc;
+}
+
+[data-niwen-initial-content="reader"] .answer > div > h4 {
+  margin: 0 0 0.22em;
+  color: #45347a;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.discussion .meta,
+.discussion .empty {
+  margin: 0.25em 0 0;
+  color: #605b71;
+  font-size: 0.875rem;
+}
+
+.discussion .empty {
+  padding-top: 10px;
+}
+
+/* 正文控制单行长度并保留原段落换行。原有代码块和宽表格可在容器内横向滚动，普通文本可折行。 */
+[data-niwen-initial-content="reader"] .discussion .body-copy,
+.discussion .answer-prose {
+  display: block;
+  max-width: 42rem;
+  margin: 0.65em 0 0;
+  color: #323044;
+  line-height: 1.82;
+  white-space: pre-wrap;
+}
+
+.discussion .answer-prose {
+  white-space: normal;
+}
+
+.discussion .answer-prose > * + * {
+  margin-top: 0.85em;
+}
+
+.discussion .answer-prose h2,
+.discussion .answer-prose h3,
+.discussion .answer-prose h4,
+.discussion .answer-prose h5 {
+  color: #30264c;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.discussion .answer-prose ul {
+  padding-left: 1.45em;
+}
+
+.discussion .answer-prose ol {
+  padding-left: 1.45em;
+  list-style-position: outside;
+}
+
+.discussion .answer-prose blockquote {
+  padding: 0.45em 0.75em;
+  border: 0;
+  border-left: 3px solid #ac91df;
+  background: #f0ecfa;
+}
+
+.discussion .answer-prose-inline-code {
+  padding: 0 0.2em;
+  background: #ece7f8;
+  color: #362961;
+}
+
+.discussion .answer-prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.discussion .answer-prose-table-scroll,
+.discussion .answer-code-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.discussion .answer-prose-table-scroll,
+.discussion .answer-prose-table th,
+.discussion .answer-prose-table td,
+.discussion .answer-code-block,
+.discussion .answer-outline {
+  border-color: #e3ddef;
+}
+
+.discussion .answer-prose-table th {
+  background: #f0ecfa;
+  color: #30264c;
+}
+
+.discussion .answer-code-block,
+.discussion .answer-outline {
+  background: #fdfcff;
+}
+
+.discussion .answer-outline > summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  color: #4932a0;
+}
+
+.discussion .back {
+  margin: 2px 0 0;
+}
+
+[data-niwen-initial-content="reader"] .deep-link,
+[data-niwen-initial-content="reader"] .back a,
+[data-niwen-initial-content="reader"] .site-footer a {
+  box-sizing: border-box;
+  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #4932a0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+[data-niwen-initial-content="reader"] .deep-link {
+  margin-left: 4px;
+  padding: 0 8px;
+  vertical-align: middle;
+}
+
+.site-footer {
+  margin: 28px 0 0;
+  padding: 12px 0 22px;
+  border-top: 1px solid #dadde9;
+  color: #59566c;
+  font-size: 0.875rem;
+}
+
+/* 原生哈希导航直达话题、问题和回答，定位后用轮廓提供可见提示，并为标题预留视口顶部间距。 */
+[data-niwen-initial-content="reader"] [id] {
+  scroll-margin-top: 16px;
+}
+
+[data-niwen-initial-content="reader"] .topic:target,
+[data-niwen-initial-content="reader"] .discussion:target,
+[data-niwen-initial-content="reader"] .answer:target,
+[data-niwen-initial-content="reader"] .tile:target {
+  outline: 2px solid #7956c9;
+  outline-offset: 3px;
+}
+
+/* 支持网格的浏览器从 320px 开始显示双列话题；正文列的最小宽度取 0，长链接只在自身容器内换行。 */
+@supports (display: grid) {
+  [data-niwen-initial-content="reader"] .directory {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-gap: 6px;
+  }
+
+  .directory li {
+    display: flex;
+    margin: 0;
+  }
+
+  [data-niwen-initial-content="reader"] .directory a {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 24px minmax(0, 1fr);
+    grid-gap: 2px 7px;
+  }
+
+  .directory .topic-mark {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    margin-right: 0;
+  }
+
+  .directory .topic-name {
+    grid-column: 2;
+  }
+
+  .directory .topic-count {
+    grid-column: 2;
+    justify-self: start;
+    margin-left: 0;
+    padding: 0;
+    background: transparent;
+  }
+}
+
+@media (min-width: 560px) {
+  main[data-niwen-initial-content="reader"] {
+    padding: 0 24px;
+  }
+
+  .site-header {
+    padding: 12px 0;
+  }
+
+  [data-niwen-initial-content="reader"] .header-nav a {
+    padding: 0 12px;
+  }
+
+  [data-niwen-initial-content="reader"] .masthead {
+    margin-bottom: 22px;
+    padding: 36px 28px 28px;
+    border-radius: 23px;
+  }
+
+  [data-niwen-initial-content="reader"] .masthead h1 {
+    font-size: 3rem;
+  }
+
+  [data-niwen-initial-content="reader"] .tile,
+  [data-niwen-initial-content="reader"] .discussion {
+    padding: 20px;
+  }
+
+  [data-niwen-initial-content="reader"] .discussion {
+    padding-bottom: 6px;
+  }
+
+  [data-niwen-initial-content="reader"] .discussion .answer {
+    padding: 12px 16px;
+  }
+
+  [data-niwen-initial-content="reader"] .directory a {
+    padding: 7px 10px;
+  }
+}
+
+@media (min-width: 1024px) {
+  [data-niwen-initial-content="reader"] .masthead {
+    padding: 44px 36px 36px;
+  }
+
+  [data-niwen-initial-content="reader"] .masthead h1 {
+    font-size: 3.5rem;
+  }
+
+  [data-niwen-initial-content="reader"] .tile > h2,
+  [data-niwen-initial-content="reader"] .topic > h2,
+  [data-niwen-initial-content="reader"] .topic-heading > h2 {
+    font-size: 1.4rem;
+  }
+
+  [data-niwen-initial-content="reader"] .latest a {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  @supports (display: grid) {
+    .reader-grid {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      grid-gap: 22px;
+      align-items: start;
+    }
+
+    .reader-rail {
+      margin-bottom: 0;
+    }
+
+    [data-niwen-initial-content="reader"] .directory {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    [data-niwen-initial-content="reader"] .directory a {
+      grid-template-columns: 24px minmax(0, 1fr) auto;
+    }
+
+    .directory .topic-mark {
+      grid-row: auto;
+    }
+
+    .directory .topic-count {
+      grid-column: 3;
+      padding: 0.1em 0.48em;
+      background: #eeeaf9;
+    }
+
+    [data-niwen-initial-content="reader"] .masthead {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 15rem;
+      grid-gap: 14px 26px;
+      align-items: end;
+    }
+
+    .hero-copy {
+      grid-column: 1;
+    }
+
+    .hero-actions {
+      grid-column: 1;
+      margin: 0;
+    }
+
+    .snapshot {
+      grid-column: 2;
+      grid-row: 1 / 3;
+      padding: 14px;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .directory .topic-mark {
+    border: 1px solid CanvasText;
+  }
+
+  [data-niwen-initial-content="reader"] a:focus,
+  [data-niwen-initial-content="reader"] .topic:target,
+  [data-niwen-initial-content="reader"] .discussion:target,
+  [data-niwen-initial-content="reader"] .answer:target {
+    outline-color: Highlight;
+  }
+}
+</style>
 </head>
 <body>
   <main data-niwen-initial-content="reader" id="top">
     <a class="skip" href="#latest">跳到讨论目录</a>
-    <header class="masthead"><h1>匿问</h1><p>公开阅读版 · <time datetime="2026-12-10">2026-12-10</time></p>
-      <p>9 篇讨论 · 4 条回答 · 5 个话题</p>
-      <nav class="jump" aria-label="页面导航"><a href="#topics">话题广场</a><a href="#latest">最新讨论</a></nav>
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="匿问，回到页首"><span class="brand-mark" aria-hidden="true">问</span><span class="brand-name">匿问</span></a>
+      <nav class="header-nav" aria-label="页面导航"><a href="#latest">讨论</a><a href="#topics">话题</a></nav>
     </header>
-    <nav class="tile" id="topics" aria-labelledby="topics-title"><h2 id="topics-title">话题广场</h2><ul class="directory"><li><a href="#topic-19c64195eb8f22c39b4bad63">个人成长 <span>3 篇</span></a></li>
-<li><a href="#topic-61a78304b3c41ee12b310b29">生活方式 <span>2 篇</span></a></li>
-<li><a href="#topic-e91fadf24f78c081972a2015">科技 <span>2 篇</span></a></li>
-<li><a href="#topic-f054cfcb3f1cdb5c350cbf50">心理学 <span>1 篇</span></a></li>
-<li><a href="#topic-89b7505ad79ad4892d6f2f11">职场 <span>1 篇</span></a></li></ul></nav>
-    <nav class="tile" id="latest" aria-labelledby="latest-title"><h2 id="latest-title">最新讨论</h2><ol class="latest"><li><a href="#discussion-1d9e3d3cd7f267b59f316e43">普通人应该怎样建立自己的 AI 学习路径？</a></li>
-<li><a href="#discussion-afa6cb212ac232ffcaed94ad">最近有什么小事让你感觉生活很有意思？</a></li>
-<li><a href="#discussion-6e727c69a3cabc5247ab9d56">如何建立健康又不冷漠的职场边界？</a></li>
-<li><a href="#discussion-b478885977d2da95279ad999">什么是青春该有的样子？</a></li>
-<li><a href="#discussion-1990d8c731ef6cbcc7af43f1">你会选择和怎样的人建立长期关系？</a></li>
-<li><a href="#discussion-9e9d0876baa94af5fea72411">人生头等大事是什么？</a></li>
-<li><a href="#discussion-2ce71655f1461c262d2ca6c9">说一条你后来才相信的真相</a></li>
-<li><a href="#discussion-6a1eb78305122309b7758bc1">人类为什么能站在生物链的顶端？</a></li>
-<li><a href="#discussion-36ec7993c130c8b7e1c7518a">为什么一个社会要保护弱小？</a></li></ol></nav>
-    <section class="topic" id="topic-19c64195eb8f22c39b4bad63" aria-labelledby="topic-19c64195eb8f22c39b4bad63-title" tabindex="-1">
-      <header><h2 id="topic-19c64195eb8f22c39b4bad63-title">个人成长</h2><p>关于选择、自我认识与长期成长</p></header>
+    <header class="masthead">
+      <div class="hero-copy"><p class="hero-kicker">公开阅读版</p><h1>发现值得思考的问答</h1>
+        <p>按话题浏览公开讨论，读读匿名问友的经历与观点。</p></div>
+      <nav class="hero-actions" aria-label="开始阅读"><a class="primary-link" href="#latest">浏览最新讨论</a><a class="secondary-link" href="#topics">按话题浏览</a></nav>
+      <p class="snapshot"><span>9 篇讨论 · 4 条回答 · 5 个话题</span>
+        <span>更新于 <time datetime="2026-12-10">2026-12-10</time></span></p>
+    </header>
+    <div class="reader-grid">
+      <aside class="reader-rail">
+        <nav class="tile topic-nav" id="topics" aria-labelledby="topics-title" tabindex="-1"><h2 id="topics-title">话题广场</h2>
+          <ul class="directory" role="list"><li><a href="#topic-19c64195eb8f22c39b4bad63">
+    <span class="topic-mark" aria-hidden="true">个</span>
+    <span class="topic-name">个人成长</span><span class="topic-count">3 篇</span>
+  </a></li>
+<li><a href="#topic-61a78304b3c41ee12b310b29">
+    <span class="topic-mark" aria-hidden="true">生</span>
+    <span class="topic-name">生活方式</span><span class="topic-count">2 篇</span>
+  </a></li>
+<li><a href="#topic-e91fadf24f78c081972a2015">
+    <span class="topic-mark" aria-hidden="true">科</span>
+    <span class="topic-name">科技</span><span class="topic-count">2 篇</span>
+  </a></li>
+<li><a href="#topic-f054cfcb3f1cdb5c350cbf50">
+    <span class="topic-mark" aria-hidden="true">心</span>
+    <span class="topic-name">心理学</span><span class="topic-count">1 篇</span>
+  </a></li>
+<li><a href="#topic-89b7505ad79ad4892d6f2f11">
+    <span class="topic-mark" aria-hidden="true">职</span>
+    <span class="topic-name">职场</span><span class="topic-count">1 篇</span>
+  </a></li></ul></nav>
+      </aside>
+      <div class="reader-content">
+        <nav class="tile latest-nav" id="latest" aria-labelledby="latest-title" tabindex="-1"><h2 id="latest-title">最新讨论</h2>
+          <ol class="latest" role="list"><li><a class="latest-link" href="#discussion-1d9e3d3cd7f267b59f316e43"><span class="latest-name">普通人应该怎样建立自己的 AI 学习路径？</span>
+      <span class="latest-count">暂无回答</span></a></li>
+<li><a class="latest-link" href="#discussion-afa6cb212ac232ffcaed94ad"><span class="latest-name">最近有什么小事让你感觉生活很有意思？</span>
+      <span class="latest-count">暂无回答</span></a></li>
+<li><a class="latest-link" href="#discussion-6e727c69a3cabc5247ab9d56"><span class="latest-name">如何建立健康又不冷漠的职场边界？</span>
+      <span class="latest-count">1 条回答</span></a></li>
+<li><a class="latest-link" href="#discussion-b478885977d2da95279ad999"><span class="latest-name">什么是青春该有的样子？</span>
+      <span class="latest-count">1 条回答</span></a></li>
+<li><a class="latest-link" href="#discussion-1990d8c731ef6cbcc7af43f1"><span class="latest-name">你会选择和怎样的人建立长期关系？</span>
+      <span class="latest-count">暂无回答</span></a></li>
+<li><a class="latest-link" href="#discussion-9e9d0876baa94af5fea72411"><span class="latest-name">人生头等大事是什么？</span>
+      <span class="latest-count">1 条回答</span></a></li>
+<li><a class="latest-link" href="#discussion-2ce71655f1461c262d2ca6c9"><span class="latest-name">说一条你后来才相信的真相</span>
+      <span class="latest-count">暂无回答</span></a></li>
+<li><a class="latest-link" href="#discussion-6a1eb78305122309b7758bc1"><span class="latest-name">人类为什么能站在生物链的顶端？</span>
+      <span class="latest-count">1 条回答</span></a></li>
+<li><a class="latest-link" href="#discussion-36ec7993c130c8b7e1c7518a"><span class="latest-name">为什么一个社会要保护弱小？</span>
+      <span class="latest-count">暂无回答</span></a></li></ol></nav>
+        <section class="topic" id="topic-19c64195eb8f22c39b4bad63" aria-labelledby="topic-19c64195eb8f22c39b4bad63-title" tabindex="-1">
+      <header class="topic-heading"><h2 id="topic-19c64195eb8f22c39b4bad63-title">个人成长</h2><p>关于选择、自我认识与长期成长</p></header>
       <section class="discussion" id="discussion-b478885977d2da95279ad999" aria-labelledby="discussion-b478885977d2da95279ad999-title" tabindex="-1">
       <article class="detail-question"><div><h3 id="discussion-b478885977d2da95279ad999-title">什么是青春该有的样子？</h3><p class="meta">匿名用户</p><p class="body-copy">青春一定要热烈、冒险和不留遗憾吗？如果一个人更喜欢安静地读书、做事，也算没有辜负青春吗？</p></div></article>
       <article class="answer" id="answer-076eca7264431842f093e2ae" tabindex="-1"><div><h4>回答 <a class="deep-link" href="#answer-076eca7264431842f093e2ae" aria-label="这条回答的直达链接">链接</a></h4><p class="meta">匿名用户</p><p class="body-copy">青春不是统一的表演模板。它更像一个允许试错的窗口：认真喜欢过什么、主动选择过什么，也愿意承担选择的后果，就已经很充实。安静不等于缺席。</p></div></article><p class="back"><a href="#latest">返回讨论目录</a></p>
@@ -462,7 +1232,7 @@
     </section>
     </section>
 <section class="topic" id="topic-61a78304b3c41ee12b310b29" aria-labelledby="topic-61a78304b3c41ee12b310b29-title" tabindex="-1">
-      <header><h2 id="topic-61a78304b3c41ee12b310b29-title">生活方式</h2><p>日常经验、关系与生活灵感</p></header>
+      <header class="topic-heading"><h2 id="topic-61a78304b3c41ee12b310b29-title">生活方式</h2><p>日常经验、关系与生活灵感</p></header>
       <section class="discussion" id="discussion-afa6cb212ac232ffcaed94ad" aria-labelledby="discussion-afa6cb212ac232ffcaed94ad-title" tabindex="-1">
       <article class="detail-question"><div><h3 id="discussion-afa6cb212ac232ffcaed94ad-title">最近有什么小事让你感觉生活很有意思？</h3><p class="meta">匿名用户</p><p class="body-copy">不需要宏大的成就，可能是一顿饭、一段路或一次谈话。分享一件最近让你感到具体幸福的小事吧。</p></div></article>
       <p class="empty">暂无公开回答</p><p class="back"><a href="#latest">返回讨论目录</a></p>
@@ -473,7 +1243,7 @@
     </section>
     </section>
 <section class="topic" id="topic-e91fadf24f78c081972a2015" aria-labelledby="topic-e91fadf24f78c081972a2015-title" tabindex="-1">
-      <header><h2 id="topic-e91fadf24f78c081972a2015-title">科技</h2><p>产品、工程、人工智能与数字生活</p></header>
+      <header class="topic-heading"><h2 id="topic-e91fadf24f78c081972a2015-title">科技</h2><p>产品、工程、人工智能与数字生活</p></header>
       <section class="discussion" id="discussion-1d9e3d3cd7f267b59f316e43" aria-labelledby="discussion-1d9e3d3cd7f267b59f316e43-title" tabindex="-1">
       <article class="detail-question"><div><h3 id="discussion-1d9e3d3cd7f267b59f316e43-title">普通人应该怎样建立自己的 AI 学习路径？</h3><p class="meta">匿名用户</p><p class="body-copy">工具更新很快，教程也很多。对于非技术背景的人，怎样从真实问题出发，建立不会很快过时的学习方法？</p></div></article>
       <p class="empty">暂无公开回答</p><p class="back"><a href="#latest">返回讨论目录</a></p>
@@ -484,20 +1254,22 @@
     </section>
     </section>
 <section class="topic" id="topic-f054cfcb3f1cdb5c350cbf50" aria-labelledby="topic-f054cfcb3f1cdb5c350cbf50-title" tabindex="-1">
-      <header><h2 id="topic-f054cfcb3f1cdb5c350cbf50-title">心理学</h2><p>情绪、认知与人际理解</p></header>
+      <header class="topic-heading"><h2 id="topic-f054cfcb3f1cdb5c350cbf50-title">心理学</h2><p>情绪、认知与人际理解</p></header>
       <section class="discussion" id="discussion-1990d8c731ef6cbcc7af43f1" aria-labelledby="discussion-1990d8c731ef6cbcc7af43f1-title" tabindex="-1">
       <article class="detail-question"><div><h3 id="discussion-1990d8c731ef6cbcc7af43f1-title">你会选择和怎样的人建立长期关系？</h3><p class="meta">匿名用户</p><p class="body-copy">比起共同爱好、性格互补和价值观一致，你认为长期关系里最重要、也最不能妥协的是什么？</p></div></article>
       <p class="empty">暂无公开回答</p><p class="back"><a href="#latest">返回讨论目录</a></p>
     </section>
     </section>
 <section class="topic" id="topic-89b7505ad79ad4892d6f2f11" aria-labelledby="topic-89b7505ad79ad4892d6f2f11-title" tabindex="-1">
-      <header><h2 id="topic-89b7505ad79ad4892d6f2f11-title">职场</h2><p>工作方法、职业选择与团队协作</p></header>
+      <header class="topic-heading"><h2 id="topic-89b7505ad79ad4892d6f2f11-title">职场</h2><p>工作方法、职业选择与团队协作</p></header>
       <section class="discussion" id="discussion-6e727c69a3cabc5247ab9d56" aria-labelledby="discussion-6e727c69a3cabc5247ab9d56-title" tabindex="-1">
       <article class="detail-question"><div><h3 id="discussion-6e727c69a3cabc5247ab9d56-title">如何建立健康又不冷漠的职场边界？</h3><p class="meta">匿名用户</p><p class="body-copy">既想和同事友善合作，又不希望工作无限侵入生活。你有哪些真正有效的边界实践？</p></div></article>
       <article class="answer" id="answer-54cdeb30141ccc62966a01d4" tabindex="-1"><div><h4>回答 <a class="deep-link" href="#answer-54cdeb30141ccc62966a01d4" aria-label="这条回答的直达链接">链接</a></h4><p class="meta">匿名用户</p><p class="body-copy">边界最好是可预测的规则，而不是情绪化拒绝。例如明确回复时段、提前同步风险、下班前交代进度。让同事知道什么时候能找到你，比简单说不更容易长期执行。</p></div></article><p class="back"><a href="#latest">返回讨论目录</a></p>
     </section>
     </section>
-    <footer><p><a href="#top">回到页首</a></p></footer>
+      </div>
+    </div>
+    <footer class="site-footer"><a href="#top">回到页首</a></footer>
   </main>
 </body>
 </html>

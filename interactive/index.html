@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>匿问 · 匿名提问和回答</title>
+<style>
+  *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1rem;background:#f8f3ee;color:#282321;font:16px/1.6 system-ui,-apple-system,"Microsoft YaHei",sans-serif}
+  main{width:min(100%,28rem);background:#fffcf8;padding:1.5rem;border:1px solid #eadcd3;border-radius:1rem}
+  h1{font-size:1.6rem;margin:0 0 .4rem}p{margin:.3rem 0 1rem;color:#65574f}
+  button{font:inherit;font-weight:700;min-height:44px;padding:.45rem .9rem;color:#fff;background:#883e35;border:0;border-radius:.6rem}
+  button:focus-visible{outline:3px solid #6142a6;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>匿问</h1>
+<p id="status" role="status" aria-live="polite">正在连接匿名问答。</p>
+<button type="button" id="retry" hidden>重试</button>
+<noscript><p>此入口需要浏览器启用 JavaScript 才能找到当前问答地址。</p></noscript>
+</main>
+<script>
+  const statusMessage = document.getElementById("status");
+  const retry = document.getElementById("retry");
+  const pointer = "https://api.github.com/repos/Bob249png/niwen-reading/contents/interactive-endpoint.json?ref=mainland-endpoint";
+  const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+  async function read(url, timeout) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      if (!response.ok) throw new Error("无法读取当前地址");
+      return await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function connect() {
+    retry.hidden = true;
+    statusMessage.textContent = "正在连接匿名问答。";
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      try {
+        const entry = await read(pointer + "&_=" + Date.now(), 9000);
+        const { url } = JSON.parse(atob(entry.content));
+        if (!/^https:\/\/[a-z0-9-]{8,60}\.app\.lhr\.life$/.test(url)) throw new Error("当前地址无效");
+        const health = await read(url + "/api/public-status", 9000);
+        if (health.site !== "niwen-mainland" || health.ready !== true) throw new Error("问答服务尚未就绪");
+        location.replace(url + "/");
+        return;
+      } catch {
+        if (attempt < 3) await wait(2400 + attempt * 900);
+      }
+    }
+    statusMessage.textContent = "互动入口暂时未连接，请稍后重试。";
+    retry.hidden = false;
+  }
+
+  retry.addEventListener("click", connect);
+  void connect();
+</script>
+</body>
+</html>
+

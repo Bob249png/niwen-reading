@@ -33,7 +33,7 @@
 
 .answer-prose > :is(h2, h3, h4)[id] {
   /* 页面已为吸顶页头设置滚动留白，章节只补到合计 85px，避免定位时标题被遮挡。 */
-  scroll-margin-block-start: calc(85px - var(--public-header-scroll-padding, 0px));
+  scroll-margin-block-start: max(0px, 85px - var(--public-header-scroll-padding, 0px));
 }
 
 .answer-prose-link {
@@ -1200,6 +1200,27 @@ main[data-niwen-initial-content="reader"] {
     break-after: avoid-page;
   }
 
+  /* 纸面不能横向滚动。长代码保留空格并折行，宽表格缩入纸张再单独折叠每格文字。 */
+  [data-niwen-initial-content="reader"] .answer-code-scroll {
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  [data-niwen-initial-content="reader"] .answer-prose-table-scroll {
+    overflow: visible;
+  }
+
+  [data-niwen-initial-content="reader"] .answer-prose-table {
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  [data-niwen-initial-content="reader"] .answer-prose-table :is(th, td) {
+    min-inline-size: 0;
+    padding-inline: 0.25em;
+  }
+
   /* 打印不需要留出 44px 触控高度，避免最后一页只剩返回链接。 */
   [data-niwen-initial-content="reader"] .deep-link,
   [data-niwen-initial-content="reader"] .back a,
@@ -1210,7 +1231,7 @@ main[data-niwen-initial-content="reader"] {
 </style>
 </head>
 <body>
-  <main data-niwen-initial-content="reader" id="top">
+  <main data-niwen-initial-content="reader" id="top" tabindex="-1">
     <a class="skip" href="#latest">跳到讨论目录</a>
     <header class="site-header">
       <a class="brand" href="#top" aria-label="匿问，回到页首"><span class="brand-mark" aria-hidden="true">问</span><span class="brand-name">匿问</span></a>

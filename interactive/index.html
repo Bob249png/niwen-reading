@@ -104,6 +104,7 @@
     const original = new URL(location.href);
     const question = original.searchParams.get("question");
     const before = original.searchParams.get("before");
+    if (original.searchParams.get("view") === "full") destination.searchParams.set("view", "full");
     if (/^[1-9]\d*$/u.test(question ?? "") && Number.isSafeInteger(Number(question))) {
       destination.searchParams.set("question", question);
     } else if (original.searchParams.get("compose") === "question") {

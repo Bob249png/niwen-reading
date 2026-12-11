@@ -133,29 +133,55 @@
     location.replace(forwardURL(url));
   }
 
-  async function connect() {
-    retry.hidden = true;
-    statusMessage.textContent = "正在连接匿名问答。";
-    const cached = recentRelay();
-    if (cached) {
-      try {
-        openRelay(await checkRelay(cached));
-        return;
-      } catch { /* 中继换址后继续从当前指针读取，不跳到已失效地址。 */ }
-    }
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      try {
-        openRelay(await resolveRelay());
-        return;
-      } catch {
-        if (attempt < 3) await wait(2400 + attempt * 900);
-      }
-    }
-    statusMessage.textContent = "互动入口暂时未连接，请稍后重试。";
+  let connecting = false;
+
+  function showOffline() {
+    statusMessage.textContent = "手机暂时离线。恢复网络后会自动连接。";
     retry.hidden = false;
   }
 
-  retry.addEventListener("click", connect);
+  async function connect(manual = false) {
+    if (connecting) return;
+    if (navigator.onLine === false && !manual) {
+      showOffline();
+      return;
+    }
+    connecting = true;
+    retry.hidden = true;
+    statusMessage.textContent = "正在连接匿名问答。";
+    try {
+      const cached = recentRelay();
+      if (cached) {
+        try {
+          openRelay(await checkRelay(cached));
+          return;
+        } catch { /* 中继换址后继续从当前指针读取，不跳到已失效地址。 */ }
+      }
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        if (navigator.onLine === false && !manual) {
+          showOffline();
+          return;
+        }
+        try {
+          openRelay(await resolveRelay());
+          return;
+        } catch {
+          if (navigator.onLine === false) {
+            showOffline();
+            return;
+          }
+          if (attempt < 3) await wait(2400 + attempt * 900);
+        }
+      }
+      statusMessage.textContent = "互动入口暂时未连接，请稍后重试。";
+      retry.hidden = false;
+    } finally {
+      connecting = false;
+    }
+  }
+
+  retry.addEventListener("click", () => void connect(true));
+  window.addEventListener("online", () => void connect());
   void connect();
 </script>
 </body>

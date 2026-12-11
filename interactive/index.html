@@ -24,31 +24,128 @@
   const statusMessage = document.getElementById("status");
   const retry = document.getElementById("retry");
   const pointer = "https://api.github.com/repos/Bob249png/niwen-reading/contents/interactive-endpoint.json?ref=mainland-endpoint";
+  const publicCopy = "https://raw.githubusercontent.com/Bob249png/niwen-reading/mainland-endpoint/interactive-endpoint.json";
+  const recentKey = "niwen-last-live";
+  const recentLifetime = 12 * 60 * 1000;
+  const relayPattern = /^https:\/\/[a-z0-9-]{8,60}\.app\.lhr\.life$/;
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
   async function read(url, timeout) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeout);
+    const controller = typeof AbortController === "function" ? new AbortController() : null;
+    let timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        if (controller) controller.abort();
+        reject(new Error("连接超时"));
+      }, timeout);
+    });
+    const options = { cache: "no-store" };
+    if (controller) options.signal = controller.signal;
     try {
-      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
-      if (!response.ok) throw new Error("无法读取当前地址");
-      return await response.json();
+      return await Promise.race([deadline, fetch(url, options).then((response) => {
+        if (!response.ok) throw new Error("无法读取当前地址");
+        return response.json();
+      })]);
     } finally {
       clearTimeout(timer);
     }
   }
 
+  function recentRelay() {
+    try {
+      const entry = JSON.parse(localStorage.getItem(recentKey));
+      const age = Date.now() - entry.at;
+      if (relayPattern.test(entry.url) && age >= 0 && age < recentLifetime) return entry.url;
+    } catch { /* 浏览器禁用存储时，仍可以使用网络上的公开地址。 */ }
+    return null;
+  }
+
+  async function readPointer(url, github) {
+    const entry = await read(url, 9000);
+    const resolved = github ? JSON.parse(atob(entry.content)) : entry;
+    if (!relayPattern.test(resolved.url)) throw new Error("当前地址无效");
+    return resolved.url;
+  }
+
+  function resolveRelay() {
+    const timestamp = Date.now();
+    const checks = new Map();
+    const check = (url) => {
+      if (!checks.has(url)) checks.set(url, checkRelay(url));
+      return checks.get(url);
+    };
+    return new Promise((resolve, reject) => {
+      let startedAlternate = false;
+      let failures = 0;
+      let timer;
+      const finish = (url) => {
+        clearTimeout(timer);
+        resolve(url);
+      };
+      const failed = () => {
+        failures += 1;
+        if (failures === 2) reject(new Error("两条线路暂时未找到可用地址"));
+        else alternate();
+      };
+      const alternate = () => {
+        if (startedAlternate) return;
+        startedAlternate = true;
+        clearTimeout(timer);
+        void readPointer(publicCopy + "?_=" + timestamp, false).then(check).then(finish, failed);
+      };
+      // 首选线路如果回复慢或中继已停，备用线路可独立读取指针和检查中继。
+      timer = setTimeout(alternate, 450);
+      void readPointer(pointer + "&_=" + timestamp, true).then(check).then(finish, failed);
+    });
+  }
+
+  function forwardURL(url) {
+    const destination = new URL("/", url);
+    const original = new URL(location.href);
+    const question = original.searchParams.get("question");
+    const before = original.searchParams.get("before");
+    if (/^[1-9]\d*$/u.test(question ?? "") && Number.isSafeInteger(Number(question))) {
+      destination.searchParams.set("question", question);
+    } else if (original.searchParams.get("compose") === "question") {
+      destination.searchParams.set("compose", "question");
+    } else {
+      const q = original.searchParams.get("q")?.trim();
+      const topic = original.searchParams.get("topic");
+      if (q && Array.from(q).length <= 80) destination.searchParams.set("q", q);
+      if (["个人成长", "职场", "科技", "生活方式", "心理学", "新问题"].includes(topic)) {
+        destination.searchParams.set("topic", topic);
+      }
+    }
+    if (/^[A-Za-z0-9_-]{1,260}$/u.test(before ?? "")) destination.searchParams.set("before", before);
+    if (/^#(?:questions|responses|answer(?:-[1-9]\d*)?)$/u.test(original.hash)) destination.hash = original.hash;
+    return destination.href;
+  }
+
+  async function checkRelay(url) {
+    const health = await read(url + "/api/public-status", 9000);
+    if (health.site !== "niwen-mainland" || health.ready !== true) throw new Error("问答服务尚未就绪");
+    return url;
+  }
+
+  function openRelay(url) {
+    try { localStorage.setItem(recentKey, JSON.stringify({ url, at: Date.now() })); }
+    catch { /* 地址缓存失败不会影响这次访问。 */ }
+    location.replace(forwardURL(url));
+  }
+
   async function connect() {
     retry.hidden = true;
     statusMessage.textContent = "正在连接匿名问答。";
+    const cached = recentRelay();
+    if (cached) {
+      try {
+        openRelay(await checkRelay(cached));
+        return;
+      } catch { /* 中继换址后继续从当前指针读取，不跳到已失效地址。 */ }
+    }
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
-        const entry = await read(pointer + "&_=" + Date.now(), 9000);
-        const { url } = JSON.parse(atob(entry.content));
-        if (!/^https:\/\/[a-z0-9-]{8,60}\.app\.lhr\.life$/.test(url)) throw new Error("当前地址无效");
-        const health = await read(url + "/api/public-status", 9000);
-        if (health.site !== "niwen-mainland" || health.ready !== true) throw new Error("问答服务尚未就绪");
-        location.replace(url + "/");
+        openRelay(await resolveRelay());
         return;
       } catch {
         if (attempt < 3) await wait(2400 + attempt * 900);
@@ -63,4 +160,3 @@
 </script>
 </body>
 </html>
-

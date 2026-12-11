@@ -67,35 +67,43 @@
     return resolved.url;
   }
 
-  function resolveRelay() {
+  function resolveRelay(cached) {
     const timestamp = Date.now();
     const checks = new Map();
     const check = (url) => {
       if (!checks.has(url)) checks.set(url, checkRelay(url));
       return checks.get(url);
     };
+    const paths = [
+      ...(cached ? [{ delay: 0, read: () => check(cached) }] : []),
+      { delay: cached ? 350 : 0, read: () => readPointer(pointer + "&_=" + timestamp, true).then(check) },
+      { delay: 450, read: () => readPointer(publicCopy + "?_=" + timestamp, false).then(check) },
+    ];
     return new Promise((resolve, reject) => {
-      let startedAlternate = false;
+      let started = 0;
       let failures = 0;
       let timer;
+      let settled = false;
       const finish = (url) => {
+        settled = true;
         clearTimeout(timer);
         resolve(url);
       };
       const failed = () => {
+        if (settled) return;
         failures += 1;
-        if (failures === 2) reject(new Error("两条线路暂时未找到可用地址"));
-        else alternate();
+        if (failures === paths.length) reject(new Error("线路暂时未找到可用地址"));
+        else startNext();
       };
-      const alternate = () => {
-        if (startedAlternate) return;
-        startedAlternate = true;
+      const startNext = () => {
+        if (settled || started === paths.length) return;
         clearTimeout(timer);
-        void readPointer(publicCopy + "?_=" + timestamp, false).then(check).then(finish, failed);
+        const selected = paths[started++];
+        if (started < paths.length) timer = setTimeout(startNext, paths[started].delay);
+        void selected.read().then(finish, failed);
       };
-      // 首选线路如果回复慢或中继已停，备用线路可独立读取指针和检查中继。
-      timer = setTimeout(alternate, 450);
-      void readPointer(pointer + "&_=" + timestamp, true).then(check).then(finish, failed);
+      // 快速的旧中继可立即复用。若它不响应，优先指针及公开副本按间隔开始，各自确认中继可用。
+      startNext();
     });
   }
 
@@ -104,18 +112,26 @@
     const original = new URL(location.href);
     const question = original.searchParams.get("question");
     const before = original.searchParams.get("before");
-    if (original.searchParams.get("view") === "full") destination.searchParams.set("view", "full");
-    if (/^[1-9]\d*$/u.test(question ?? "") && Number.isSafeInteger(Number(question))) {
+    const full = original.searchParams.get("view") === "full";
+    const detail = /^[1-9]\d*$/u.test(question ?? "") && Number.isSafeInteger(Number(question));
+    const compose = !detail && original.searchParams.get("compose") === "question";
+    if (full) destination.searchParams.set("view", "full");
+    if (detail) {
       destination.searchParams.set("question", question);
-    } else if (original.searchParams.get("compose") === "question") {
+    } else if (compose) {
       destination.searchParams.set("compose", "question");
-    } else {
-      const q = original.searchParams.get("q")?.trim();
-      const topic = original.searchParams.get("topic");
-      if (q && Array.from(q).length <= 80) destination.searchParams.set("q", q);
-      if (["个人成长", "职场", "科技", "生活方式", "心理学", "新问题"].includes(topic)) {
-        destination.searchParams.set("topic", topic);
-      }
+    }
+    const sourceContext = !full && (detail || compose);
+    const [queryKey, topicKey] = sourceContext ? ["fromQ", "fromTopic"] : ["q", "topic"];
+    const q = original.searchParams.get(queryKey)?.trim();
+    const topic = original.searchParams.get(topicKey);
+    if (q && Array.from(q).length <= 80) destination.searchParams.set(queryKey, q);
+    if (["个人成长", "职场", "科技", "生活方式", "心理学", "新问题"].includes(topic)) {
+      destination.searchParams.set(topicKey, topic);
+    }
+    if (sourceContext) {
+      const firstPage = original.searchParams.get("fromBefore");
+      if (/^[A-Za-z0-9_-]{1,260}$/u.test(firstPage ?? "")) destination.searchParams.set("fromBefore", firstPage);
     }
     if (/^[A-Za-z0-9_-]{1,260}$/u.test(before ?? "")) destination.searchParams.set("before", before);
     if (/^#(?:questions|responses|answer(?:-[1-9]\d*)?)$/u.test(original.hash)) destination.hash = original.hash;
@@ -152,19 +168,13 @@
     statusMessage.textContent = "正在连接匿名问答。";
     try {
       const cached = recentRelay();
-      if (cached) {
-        try {
-          openRelay(await checkRelay(cached));
-          return;
-        } catch { /* 中继换址后继续从当前指针读取，不跳到已失效地址。 */ }
-      }
       for (let attempt = 0; attempt < 4; attempt += 1) {
         if (navigator.onLine === false && !manual) {
           showOffline();
           return;
         }
         try {
-          openRelay(await resolveRelay());
+          openRelay(await resolveRelay(attempt === 0 ? cached : null));
           return;
         } catch {
           if (navigator.onLine === false) {

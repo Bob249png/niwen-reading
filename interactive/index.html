@@ -115,9 +115,13 @@
     const full = original.searchParams.get("view") === "full";
     const detail = /^[1-9]\d*$/u.test(question ?? "") && Number.isSafeInteger(Number(question));
     const compose = !detail && original.searchParams.get("compose") === "question";
+    const answer = /^#answer-(-?[1-9][0-9]*)$/u.exec(original.hash)?.[1];
+    const validAnswer = detail && answer && Number.isSafeInteger(Number(answer));
     if (full) destination.searchParams.set("view", "full");
     if (detail) {
       destination.searchParams.set("question", question);
+      // 片段由浏览器处理。简洁界面还需把指定回答带到首屏请求，才能找到早于默认第一页的内容。
+      if (!full && validAnswer && !before) destination.searchParams.set("atAnswer", answer);
     } else if (compose) {
       destination.searchParams.set("compose", "question");
     }
@@ -134,7 +138,7 @@
       if (/^[A-Za-z0-9_-]{1,260}$/u.test(firstPage ?? "")) destination.searchParams.set("fromBefore", firstPage);
     }
     if (/^[A-Za-z0-9_-]{1,260}$/u.test(before ?? "")) destination.searchParams.set("before", before);
-    if (/^#(?:questions|responses|answer(?:-[1-9]\d*)?)$/u.test(original.hash)) destination.hash = original.hash;
+    if (validAnswer || /^#(?:questions|responses|answer)$/u.test(original.hash)) destination.hash = original.hash;
     return destination.href;
   }
 
